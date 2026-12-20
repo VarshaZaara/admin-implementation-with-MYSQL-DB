@@ -1,11 +1,194 @@
 <?php
 // admin.php
 session_start();
+date_default_timezone_set('Asia/Kolkata');
+
 require 'db.php';
 
-// --- ADMIN CREDENTIALS (Change these!) ---
-define('ADMIN_USER', 'admin');
-define('ADMIN_PASS', 'PremDental@2026');
+// Ensure admin_users table has a default user if empty
+$checkAdmin = $pdo->query("SELECT COUNT(*) FROM admin_users")->fetchColumn();
+if ((int)$checkAdmin === 0) {
+    $defaultHash = password_hash('PremDental@2026', PASSWORD_DEFAULT);
+    $stmt = $pdo->prepare("INSERT INTO admin_users (username, email, password_hash) VALUES ('admin','premkumarnov2026@gmail.com', :hash)");
+    $stmt->execute([':hash' => $defaultHash]);
+}
+
+// Handle Logout
+if (isset($_GET['logout'])) {
+    session_destroy();
+    header('Location: admin.php');
+    exit;
+}
+
+$authMsg   = '';
+$authError = '';
+$viewMode  = $_GET['mode'] ?? 'login'; // 'login', 'forgot', or 'reset'
+
+// 1. HANDLE LOGIN
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login') {
+    $userInput = trim($_POST['username'] ?? '');
+    $passInput = trim($_POST['password'] ?? '');
+
+    $stmt = $pdo->prepare("SELECT * FROM admin_users WHERE username = :u OR email = :u LIMIT 1");
+    $stmt->execute([':u' => $userInput]);
+    $admin = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($admin && password_verify($passInput, $admin['password_hash'])) {
+        $_SESSION['admin_logged_in'] = true;
+        $_SESSION['admin_username']  = $admin['username'];
+        header('Location: admin.php');
+        exit;
+    } else {
+        $authError = 'Invalid username or password.';
+    }
+}
+
+// 2. HANDLE FORGOT USERNAME / PASSWORD REQUEST
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'forgot') {
+    $email = trim($_POST['email'] ?? '');
+    $stmt  = $pdo->prepare("SELECT * FROM admin_users WHERE email = :email LIMIT 1");
+    $stmt->execute([':email' => $email]);
+    $admin = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($admin) {
+        $token   = bin2hex(random_bytes(32));
+        $expires = date('Y-m-d H:i:s', strtotime('+30 minutes'));
+
+        $upd = $pdo->prepare("UPDATE admin_users SET reset_token = :tok, reset_expires = :exp WHERE id = :id");
+        $upd->execute([':tok' => $token, ':exp' => $expires, ':id' => $admin['id']]);
+
+        $resetLink = "http://" . $_SERVER['HTTP_HOST'] . "/admin.php?mode=reset&token=" . $token;
+
+        // Send email on live server
+        $subject = "Prem's Dental Care — Admin Account Recovery";
+        $body    = "Hello,\n\nYour Admin Username is: " . $admin['username'] . "\n"
+                 . "Click the link below to reset your password (valid for 30 minutes):\n" . $resetLink;
+        @mail($email, $subject, $body, "From: no-reply@" . $_SERVER['HTTP_HOST']);
+
+        // On localhost, also display the recovery info directly for testing
+        $isLocal = in_array($_SERVER['REMOTE_ADDR'], ['127.0.0.1', '::1']);
+        if ($isLocal) {
+            $authMsg = "<strong>Localhost Test Mode:</strong><br>Your Username: <b>" . htmlspecialchars($admin['username']) . "</b><br>"
+                     . "<a href='" . htmlspecialchars($resetLink) . "'>Click here to reset password</a>";
+        } else {
+            $authMsg = "If that email is registered, your username and a password reset link have been sent.";
+        }
+    } else {
+        $authError = "No admin account found with that email address.";
+    }
+    $viewMode = 'forgot';
+}
+
+// 3. HANDLE PASSWORD RESET SUBMISSION
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset_password') {
+    $token   = trim($_POST['token'] ?? '');
+    $newUser = trim($_POST['new_username'] ?? '');
+    $newPass = trim($_POST['new_password'] ?? '');
+
+    // $stmt = $pdo->prepare("SELECT * FROM admin_users WHERE reset_token = :tok AND reset_expires > NOW() LIMIT 1");
+    // $stmt->execute([':tok' => $token]);
+
+    // Line ~85 (inside action === 'reset_password')
+$stmt = $pdo->prepare("SELECT * FROM admin_users WHERE reset_token = :tok AND reset_expires > :now LIMIT 1");
+$stmt->execute([':tok' => $token, ':now' => date('Y-m-d H:i:s')]);
+
+    $admin = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$admin) {
+        $authError = "This reset link is invalid or has expired.";
+        $viewMode  = 'forgot';
+    } elseif (strlen($newUser) < 3) {
+        $authError = "Username must be at least 3 characters.";
+        $viewMode  = 'reset';
+    } elseif (strlen($newPass) < 8) {
+        $authError = "New password must be at least 8 characters.";
+        $viewMode  = 'reset';
+    } else {
+        $newHash = password_hash($newPass, PASSWORD_DEFAULT);
+        $upd = $pdo->prepare("UPDATE admin_users SET username = :u, password_hash = :h, reset_token = NULL, reset_expires = NULL WHERE id = :id");
+        $upd->execute([':u' => $newUser, ':h' => $newHash, ':id' => $admin['id']]);
+
+        $authMsg  = "Username and password updated successfully! Please log in.";
+        $viewMode = 'login';
+    }
+}
+
+// Show Auth Screens if Not Logged In
+if (empty($_SESSION['admin_logged_in'])):
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Access — Prem's Dental Care</title>
+    <link rel="stylesheet" href="/admin.css" />
+    <style>
+        .auth-links { margin-top: 14px; text-align: center; font-size: 13px; }
+        .auth-links a { color: #0f766e; text-decoration: none; font-weight: bold; }
+        .ok-msg { background: #dcfce7; color: #166534; padding: 10px; border-radius: 5px; font-size: 13px; margin-bottom: 12px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <div class="login-box">
+        <?php if ($viewMode === 'forgot'): ?>
+            <h2>Recover Admin Account</h2>
+            <?php if ($authError): ?><p class="err"><?= htmlspecialchars($authError) ?></p><?php endif; ?>
+            <?php if ($authMsg): ?><div class="ok-msg"><?= $authMsg ?></div><?php endif; ?>
+            <form method="POST">
+                <input type="hidden" name="action" value="forgot">
+                <input type="email" name="email" placeholder="Enter registered clinic email" required>
+                <button type="submit">Send Recovery Link</button>
+            </form>
+            <div class="auth-links"><a href="admin.php">← Back to Login</a></div>
+
+        <?php elseif ($viewMode === 'reset'): ?>
+            <?php
+            $tokenParam = htmlspecialchars($_GET['token'] ?? ($_POST['token'] ?? ''));
+            // $stmt = $pdo->prepare("SELECT username FROM admin_users WHERE reset_token = :tok AND reset_expires > NOW() LIMIT 1");
+            // $stmt->execute([':tok' => $_GET['token'] ?? ($_POST['token'] ?? '')]);
+           // Line ~125 (inside elseif ($viewMode === 'reset'))
+$stmt = $pdo->prepare("SELECT username FROM admin_users WHERE reset_token = :tok AND reset_expires > :now LIMIT 1");
+$stmt->execute([':tok' => $_GET['token'] ?? ($_POST['token'] ?? ''), ':now' => date('Y-m-d H:i:s')]);
+
+           
+            $resetUser = $stmt->fetch(PDO::FETCH_ASSOC);
+            ?>
+            <h2>Reset Credentials</h2>
+            <?php if ($authError): ?><p class="err"><?= htmlspecialchars($authError) ?></p><?php endif; ?>
+            <?php if ($resetUser): ?>
+                <form method="POST">
+                    <input type="hidden" name="action" value="reset_password">
+                    <input type="hidden" name="token" value="<?= $tokenParam ?>">
+                    <input type="text" name="new_username" value="<?= htmlspecialchars($resetUser['username']) ?>" placeholder="New Username" required>
+                    <input type="password" name="new_password" placeholder="New Password (min 8 chars)" required>
+                    <button type="submit">Update Username &amp; Password</button>
+                </form>
+            <?php else: ?>
+                <p class="err">Invalid or expired reset link.</p>
+            <?php endif; ?>
+            <div class="auth-links"><a href="admin.php">← Back to Login</a></div>
+
+        <?php else: ?>
+            <h2>Prem's Dental Admin</h2>
+            <?php if ($authError): ?><p class="err"><?= htmlspecialchars($authError) ?></p><?php endif; ?>
+            <?php if ($authMsg): ?><div class="ok-msg"><?= $authMsg ?></div><?php endif; ?>
+            <form method="POST">
+                <input type="hidden" name="action" value="login">
+                <input type="text" name="username" placeholder="Username or Email" required>
+                <input type="password" name="password" placeholder="Password" required>
+                <button type="submit">Login</button>
+            </form>
+            <div class="auth-links">
+                <a href="admin.php?mode=forgot">Forgot Username or Password?</a>
+            </div>
+        <?php endif; ?>
+    </div>
+</body>
+</html>
+<?php
+exit;
+endif;
+
 
 // Handle Logout
 if (isset($_GET['logout'])) {
@@ -34,15 +217,8 @@ if (empty($_SESSION['admin_logged_in'])):
 <head>
     <meta charset="UTF-8">
     <title>Admin Login — Prem's Dental Care</title>
-    <style>
-        body { font-family: Arial, sans-serif; background: #f0fdfa; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .login-box { background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 340px; }
-        h2 { color: #0f766e; margin-top: 0; text-align: center; }
-        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
-        button { width: 100%; padding: 10px; background: #0f766e; color: #fff; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
-        button:hover { background: #115e59; }
-        .err { color: #dc2626; font-size: 14px; text-align: center; }
-    </style>
+    <link rel="stylesheet" href="/admin.css" />
+    <script src="/admin.js" defer></script>
 </head>
 <body>
     <div class="login-box">
@@ -64,50 +240,122 @@ endif;
 // =========================================================
 // LOGGED-IN CRUD OPERATIONS (INSERT, UPDATE, DELETE)
 // =========================================================
-$flashMsg = '';
+$flashMsg   = '';
+$flashError = '';
+
+/**
+ * Shared validation helper for both INSERT and UPDATE
+ */
+function validateAppointmentData(array $data): array {
+    $errors = [];
+    $today  = date('Y-m-d');
+
+    $name      = trim($data['patient_name'] ?? '');
+    $phone     = trim($data['patient_phone'] ?? '');
+    $email     = trim($data['patient_email'] ?? '');
+    $treatment = trim($data['treatment'] ?? '');
+    $pdate     = trim($data['preferred_date'] ?? '');
+     $tslot     = trim($data['time_slot'] ?? '');
+
+    // 1. Patient Name Validation
+    if ($name === '') {
+        $errors[] = 'Patient name cannot be left blank.';
+    } elseif (strlen($name) < 3) {
+        $errors[] = 'Patient name must be at least 3 characters.';
+    } elseif (!preg_match('/^[a-zA-Z\s.]+$/', $name)) {
+        $errors[] = 'Name can only contain letters, spaces, and dots.';
+    }
+
+    // 2. Phone Validation (Indian 10-digit mobile)
+    $cleanedPhone = preg_replace('/[\s\-()]/', '', $phone);
+    if ($cleanedPhone === '') {
+        $errors[] = 'Phone number cannot be left blank.';
+    } elseif (!preg_match('/^(\+91|91)?[6-9]\d{9}$/', $cleanedPhone)) {
+        $errors[] = 'Enter a valid 10-digit Indian mobile number.';
+    }
+
+    // 3. Optional Email Validation
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $errors[] = 'Please enter a valid email address.';
+    }
+
+    // 4. Treatment Validation
+    if ($treatment === '' || $treatment === '-- Choose Service --') {
+        $errors[] = 'Please select a dental treatment.';
+    }
+
+    // 5. Date Validation
+    if ($pdate === '') {
+        $errors[] = 'Please select a preferred appointment date.';
+    } elseif ($pdate < $today) {
+        $errors[] = 'Appointment date cannot be in the past.';
+    }
+
+    // 6. Time Slot Validation
+    if ($tslot === '') {
+        $errors[] = 'Please select or enter a preferred time slot.';
+    }
+
+    return $errors;
+}
 
 // 1. INSERT NEW PATIENT RECORD
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'insert') {
-    $stmt = $pdo->prepare("
-        INSERT INTO appointments (source_page, patient_name, patient_phone, patient_email, treatment, specialist, preferred_date, time_slot, status, message)
-        VALUES ('Admin Panel', :name, :phone, :email, :treatment, :specialist, :pdate, :tslot, :status, :msg)
-    ");
-    $stmt->execute([
-        ':name'       => trim($_POST['patient_name']),
-        ':phone'      => trim($_POST['patient_phone']),
-        ':email'      => trim($_POST['patient_email'] ?? ''),
-        ':treatment'  => trim($_POST['treatment']),
-        ':specialist' => trim($_POST['specialist']),
-        ':pdate'      => $_POST['preferred_date'] ?: date('Y-m-d'),
-        ':tslot'      => trim($_POST['time_slot'] ?? ''),
-        ':status'     => trim($_POST['status'] ?? 'Confirmed'),
-        ':msg'        => trim($_POST['message'] ?? '')
-    ]);
-    $flashMsg = 'New patient appointment added successfully.';
+    $errors = validateAppointmentData($_POST);
+
+    if (empty($errors)) {
+        $cleanedPhone = preg_replace('/[\s\-()]/', '', trim($_POST['patient_phone']));
+        $stmt = $pdo->prepare("
+            INSERT INTO appointments 
+            (source_page, patient_name, patient_phone, patient_email, treatment, specialist, preferred_date, time_slot, status, message) 
+            VALUES ('Admin Panel', :name, :phone, :email, :treatment, :specialist, :pdate, :tslot, :status, :msg)
+        ");
+        $stmt->execute([
+            ':name'       => trim($_POST['patient_name']),
+            ':phone'      => $cleanedPhone,
+            ':email'      => trim($_POST['patient_email'] ?? ''),
+            ':treatment'  => trim($_POST['treatment']),
+            ':specialist' => trim($_POST['specialist'] ?? 'Any Available Specialist'),
+            ':pdate'      => trim($_POST['preferred_date']),
+            ':tslot'      => trim($_POST['time_slot'] ?? ''),
+            ':status'     => trim($_POST['status'] ?? 'Pending'),
+            ':msg'        => trim($_POST['message'] ?? '')
+        ]);
+        $flashMsg = 'New patient appointment added successfully.';
+    } else {
+        $flashError = implode('<br>', $errors);
+    }
 }
 
 // 2. UPDATE EXISTING PATIENT RECORD
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update') {
-    $stmt = $pdo->prepare("
-        UPDATE appointments 
-        SET patient_name = :name, patient_phone = :phone, patient_email = :email,
-            treatment = :treatment, specialist = :specialist, preferred_date = :pdate,
-            time_slot = :tslot, status = :status, message = :msg
-        WHERE id = :id
-    ");
-    $stmt->execute([
-        ':id'         => (int)$_POST['id'],
-        ':name'       => trim($_POST['patient_name']),
-        ':phone'      => trim($_POST['patient_phone']),
-        ':email'      => trim($_POST['patient_email'] ?? ''),
-        ':treatment'  => trim($_POST['treatment']),
-        ':specialist' => trim($_POST['specialist']),
-        ':pdate'      => $_POST['preferred_date'],
-        ':tslot'      => trim($_POST['time_slot'] ?? ''),
-        ':status'     => trim($_POST['status']),
-        ':msg'        => trim($_POST['message'] ?? '')
-    ]);
-    $flashMsg = 'Patient record updated successfully.';
+    $errors = validateAppointmentData($_POST);
+
+    if (empty($errors)) {
+        $cleanedPhone = preg_replace('/[\s\-()]/', '', trim($_POST['patient_phone']));
+        $stmt = $pdo->prepare("
+            UPDATE appointments 
+            SET patient_name = :name, patient_phone = :phone, patient_email = :email,
+                treatment = :treatment, specialist = :specialist, preferred_date = :pdate,
+                time_slot = :tslot, status = :status, message = :msg
+            WHERE id = :id
+        ");
+        $stmt->execute([
+            ':id'         => (int)$_POST['id'],
+            ':name'       => trim($_POST['patient_name']),
+            ':phone'      => $cleanedPhone,
+            ':email'      => trim($_POST['patient_email'] ?? ''),
+            ':treatment'  => trim($_POST['treatment']),
+            ':specialist' => trim($_POST['specialist'] ?? 'Any Available Specialist'),
+            ':pdate'      => trim($_POST['preferred_date']),
+            ':tslot'      => trim($_POST['time_slot'] ?? ''),
+            ':status'     => trim($_POST['status'] ?? 'Pending'),
+            ':msg'        => trim($_POST['message'] ?? '')
+        ]);
+        $flashMsg = 'Patient record updated successfully.';
+    } else {
+        $flashError = implode('<br>', $errors);
+    }
 }
 
 // 3. DELETE PATIENT RECORD
@@ -128,6 +376,19 @@ if (isset($_GET['edit'])) {
     $stmt->execute([':id' => (int)$_GET['edit']]);
     $editRecord = $stmt->fetch(PDO::FETCH_ASSOC);
 }
+
+// Preserve typed form values if validation fails
+$formData = [
+    'patient_name'   => $flashError ? ($_POST['patient_name'] ?? '') : ($editRecord['patient_name'] ?? ''),
+    'patient_phone'  => $flashError ? ($_POST['patient_phone'] ?? '') : ($editRecord['patient_phone'] ?? ''),
+    'patient_email'  => $flashError ? ($_POST['patient_email'] ?? '') : ($editRecord['patient_email'] ?? ''),
+    'treatment'      => $flashError ? ($_POST['treatment'] ?? '') : ($editRecord['treatment'] ?? ''),
+    'specialist'     => $flashError ? ($_POST['specialist'] ?? '') : ($editRecord['specialist'] ?? ''),
+    'preferred_date' => $flashError ? ($_POST['preferred_date'] ?? '') : ($editRecord['preferred_date'] ?? date('Y-m-d')),
+    'time_slot'      => $flashError ? ($_POST['time_slot'] ?? '') : ($editRecord['time_slot'] ?? ''),
+    'status'         => $flashError ? ($_POST['status'] ?? 'Pending') : ($editRecord['status'] ?? 'Pending'),
+    'message'        => $flashError ? ($_POST['message'] ?? '') : ($editRecord['message'] ?? ''),
+];
 
 // =========================================================
 // FILTERING LOGIC (SEARCH, STATUS, TREATMENT, SOURCE, DATE)
@@ -202,29 +463,32 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
     <meta charset="UTF-8">
     <title>Patient Appointments — Admin Dashboard</title>
     <style>
-        body { font-family: Arial, sans-serif; background: #f8fafc; margin: 0; padding: 20px; color: #1e293b; }
-        .topbar { display: flex; justify-content: space-between; align-items: center; background: #0f766e; color: #fff; padding: 15px 25px; border-radius: 8px; }
-        .topbar a { color: #fff; text-decoration: none; background: #dc2626; padding: 8px 14px; border-radius: 5px; font-size: 14px; }
-        .card { background: #fff; padding: 20px; border-radius: 8px; margin-top: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); overflow-x: auto; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
-        .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; background: #f1f5f9; padding: 15px; border-radius: 6px; margin-bottom: 15px; }
-        label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #334155; }
-        input, select { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 5px; box-sizing: border-box; }
-        button { background: #0f766e; color: #fff; border: none; padding: 10px 18px; border-radius: 5px; cursor: pointer; font-weight: bold; }
-        button:hover { background: #115e59; }
-        .btn-cancel { background: #64748b; color: #fff; padding: 9px 14px; text-decoration: none; border-radius: 5px; font-size: 13px; display: inline-block; text-align: center; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-        th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
-        th { background: #f1f5f9; }
-        .btn-edit { background: #0284c7; color: #fff; padding: 5px 10px; text-decoration: none; border-radius: 4px; font-size: 12px; display: inline-block; }
-        .btn-del { background: #dc2626; color: #fff; padding: 5px 10px; text-decoration: none; border-radius: 4px; font-size: 12px; display: inline-block; }
-        .msg { background: #ccfbf1; color: #0f766e; padding: 10px 15px; border-radius: 6px; margin-top: 15px; font-weight: bold; }
-        .badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; display: inline-block; }
-        .badge-Pending { background: #fef3c7; color: #b45309; }
-        .badge-Confirmed { background: #dcfce7; color: #15803d; }
-        .badge-Completed { background: #dbeafe; color: #1d4ed8; }
-        .badge-Cancelled { background: #fee2e2; color: #b91c1c; }
+body { font-family: Arial, sans-serif; background: #f8fafc; margin: 0; padding: 20px; color: #1e293b; }
+.topbar { display: flex; justify-content: space-between; align-items: center; background: #0f766e; color: #fff; padding: 15px 25px; border-radius: 8px; }
+.topbar a { color: #fff; text-decoration: none; background: #dc2626; padding: 8px 14px; border-radius: 5px; font-size: 14px; }
+.card { background: #fff; padding: 20px; border-radius: 8px; margin-top: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); overflow-x: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; background: #f1f5f9; padding: 15px; border-radius: 6px; margin-bottom: 15px; }
+label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #334155; }
+input, select { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 5px; box-sizing: border-box; }
+button { background: #0f766e; color: #fff; border: none; padding: 10px 18px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+button:hover { background: #115e59; }
+.btn-cancel { background: #64748b; color: #fff; padding: 9px 14px; text-decoration: none; border-radius: 5px; font-size: 13px; display: inline-block; text-align: center; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
+th { background: #f1f5f9; }
+.btn-edit { background: #0284c7; color: #fff; padding: 5px 10px; text-decoration: none; border-radius: 4px; font-size: 12px; display: inline-block; }
+.btn-del { background: #dc2626; color: #fff; padding: 5px 10px; text-decoration: none; border-radius: 4px; font-size: 12px; display: inline-block; }
+.msg { background: #ccfbf1; color: #0f766e; padding: 10px 15px; border-radius: 6px; margin-top: 15px; font-weight: bold; }
+.err-banner { background: #fee2e2; color: #b91c1c; padding: 10px 15px; border-radius: 6px; margin-top: 15px; font-weight: bold; line-height: 1.5; }
+.badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; display: inline-block; }
+.badge-Pending { background: #fef3c7; color: #b45309; }
+.badge-Confirmed { background: #dcfce7; color: #15803d; }
+.badge-Completed { background: #dbeafe; color: #1d4ed8; }
+.badge-Cancelled { background: #fee2e2; color: #b91c1c; }
     </style>
+
+     <script src="/admin.js" defer></script>
 </head>
 <body>
 
@@ -233,16 +497,17 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
     <a href="admin.php?logout=1">Logout</a>
 </div>
 
-
-
-<?php if ($flashMsg): ?>
+<?php if (!empty($flashMsg)): ?>
     <div class="msg"><?= htmlspecialchars($flashMsg) ?></div>
 <?php endif; ?>
 
-<!-- INSERT / UPDATE FORM -->
+<?php if (!empty($flashError)): ?>
+    <div class="err-banner"><?= $flashError ?></div>
+<?php endif; ?>
+
 <div class="card">
     <h3><?= $editRecord ? 'Edit Patient Appointment (#' . $editRecord['id'] . ')' : 'Add New Patient Appointment' ?></h3>
-    <form method="POST">
+    <form method="POST" id="adminAppointmentForm" novalidate>
         <input type="hidden" name="action" value="<?= $editRecord ? 'update' : 'insert' ?>">
         <?php if ($editRecord): ?>
             <input type="hidden" name="id" value="<?= $editRecord['id'] ?>">
@@ -251,22 +516,22 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
         <div class="grid">
             <div>
                 <label>Patient Name *</label>
-                <input type="text" name="patient_name" required value="<?= htmlspecialchars($editRecord['patient_name'] ?? '') ?>">
+                <input type="text" name="patient_name" required value="<?= htmlspecialchars($formData['patient_name']) ?>">
             </div>
             <div>
                 <label>Phone Number *</label>
-                <input type="text" name="patient_phone" required value="<?= htmlspecialchars($editRecord['patient_phone'] ?? '') ?>">
+                <input type="text" name="patient_phone" required value="<?= htmlspecialchars($formData['patient_phone']) ?>">
             </div>
             <div>
                 <label>Email</label>
-                <input type="email" name="patient_email" value="<?= htmlspecialchars($editRecord['patient_email'] ?? '') ?>">
+                <input type="email" name="patient_email" value="<?= htmlspecialchars($formData['patient_email']) ?>">
             </div>
             <div>
                 <label>Treatment *</label>
                 <select name="treatment">
                     <?php
                     foreach ($treatments as $t) {
-                        $sel = (($editRecord['treatment'] ?? '') === $t) ? 'selected' : '';
+                        $sel = ($formData['treatment'] === $t) ? 'selected' : '';
                         echo '<option value="' . htmlspecialchars($t) . '" ' . $sel . '>' . htmlspecialchars($t) . '</option>';
                     }
                     ?>
@@ -277,26 +542,36 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
                 <select name="specialist">
                     <?php
                     foreach ($docs as $d) {
-                        $sel = (($editRecord['specialist'] ?? '') === $d) ? 'selected' : '';
+                        $sel = ($formData['specialist'] === $d) ? 'selected' : '';
                         echo '<option value="' . htmlspecialchars($d) . '" ' . $sel . '>' . htmlspecialchars($d) . '</option>';
                     }
                     ?>
                 </select>
             </div>
             <div>
-                <label>Preferred Date</label>
-                <input type="date" name="preferred_date" value="<?= htmlspecialchars($editRecord['preferred_date'] ?? date('Y-m-d')) ?>">
+                <label>Preferred Date *</label>
+                <input type="date" name="preferred_date" value="<?= htmlspecialchars($formData['preferred_date']) ?>">
             </div>
-            <div>
-                <label>Time Slot</label>
-                <input type="text" name="time_slot" placeholder="e.g., 10:00 AM" value="<?= htmlspecialchars($editRecord['time_slot'] ?? '') ?>">
-            </div>
+           <div>
+    <label>Time Slot *</label>
+    <select name="time_slot" required>
+        <option value="">-- Select Time Slot --</option>
+        <?php
+        $slots = ['10:00 AM', '11:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '07:30 PM'];
+        foreach ($slots as $slot) {
+            $sel = ($formData['time_slot'] === $slot) ? 'selected' : '';
+            echo '<option value="' . $slot . '" ' . $sel . '>' . $slot . '</option>';
+        }
+        ?>
+    </select>
+</div>
+
             <div>
                 <label>Status</label>
                 <select name="status">
                     <?php
                     foreach ($statuses as $s) {
-                        $sel = (($editRecord['status'] ?? 'Pending') === $s) ? 'selected' : '';
+                        $sel = ($formData['status'] === $s) ? 'selected' : '';
                         echo '<option value="' . $s . '" ' . $sel . '>' . $s . '</option>';
                     }
                     ?>
@@ -304,7 +579,7 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
             </div>
             <div>
                 <label>Notes / Message</label>
-                <input type="text" name="message" placeholder="Optional notes" value="<?= htmlspecialchars($editRecord['message'] ?? '') ?>">
+                <input type="text" name="message" placeholder="Optional notes" value="<?= htmlspecialchars($formData['message']) ?>">
             </div>
         </div>
 
@@ -315,7 +590,6 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
     </form>
 </div>
 
-<!-- FILTER BAR + PATIENT APPOINTMENTS TABLE -->
 <div class="card">
     <h3>Patient Appointments (<?= count($records) ?> matching)</h3>
 
@@ -418,7 +692,7 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
                         <td><?= htmlspecialchars($row['message'] ?? '') ?></td>
                         <td style="white-space:nowrap;">
                             <a href="admin.php?edit=<?= $row['id'] ?>" class="btn-edit">Edit</a>
-                            <a href="admin.php?delete=<?= $row['id'] ?>" class="btn-del" onclick="return confirm('Delete this patient record?');">Delete</a>
+                            <a href="admin.php?delete=<?= $row['id'] ?>" class="btn-del" onclick="return confirm('Are you sure you want to delete this patient record?');">Delete</a>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -426,6 +700,8 @@ $sources  = ['Appointment Page', 'Contact Page', 'Popup Modal', 'Admin Panel'];
         </tbody>
     </table>
 </div>
+                         
+
 
 </body>
 </html>
