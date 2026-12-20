@@ -1,5 +1,21 @@
+
 <?php
-// admin.php
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
+use PHPMailer\PHPMailer\SMTP;
+
+require __DIR__ . '/PHPMailer/src/Exception.php';
+require __DIR__ . '/PHPMailer/src/PHPMailer.php';
+require __DIR__ . '/PHPMailer/src/SMTP.php';
+
+
+
+
 session_start();
 date_default_timezone_set('Asia/Kolkata');
 
@@ -43,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
     }
 }
 
+
 // 2. HANDLE FORGOT USERNAME / PASSWORD REQUEST
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'forgot') {
     $email = trim($_POST['email'] ?? '');
@@ -57,27 +74,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'forgo
         $upd = $pdo->prepare("UPDATE admin_users SET reset_token = :tok, reset_expires = :exp WHERE id = :id");
         $upd->execute([':tok' => $token, ':exp' => $expires, ':id' => $admin['id']]);
 
-        $resetLink = "http://" . $_SERVER['HTTP_HOST'] . "/admin.php?mode=reset&token=" . $token;
+        $protocol  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+        $resetLink = $protocol . $_SERVER['HTTP_HOST'] . "/admin.php?mode=reset&token=" . $token;
 
-        // Send email on live server
-        $subject = "Prem's Dental Care — Admin Account Recovery";
-        $body    = "Hello,\n\nYour Admin Username is: " . $admin['username'] . "\n"
-                 . "Click the link below to reset your password (valid for 30 minutes):\n" . $resetLink;
-        @mail($email, $subject, $body, "From: no-reply@" . $_SERVER['HTTP_HOST']);
+        $mail = new PHPMailer(true);
 
-        // On localhost, also display the recovery info directly for testing
-        $isLocal = in_array($_SERVER['REMOTE_ADDR'], ['127.0.0.1', '::1']);
-        if ($isLocal) {
-            $authMsg = "<strong>Localhost Test Mode:</strong><br>Your Username: <b>" . htmlspecialchars($admin['username']) . "</b><br>"
-                     . "<a href='" . htmlspecialchars($resetLink) . "'>Click here to reset password</a>";
-        } else {
-            $authMsg = "If that email is registered, your username and a password reset link have been sent.";
+        try {
+//            $mail->Host       = 'https://gmail.com'; // Type https://gmail.com manually (no https://)
+// $mail->SMTPAuth   = true;
+// $mail->Username   = 'any-gmail-you-own@gmail.com';
+// $mail->Password   = 'xxxx xxxx xxxx xxxx'; // 16-char App Password from THAT SAME Gmail
+// $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+// $mail->Port       = 587;
+
+// $mail->setFrom('any-gmail-you-own@gmail.com', "Prem's Dental Care");
+// $mail->addAddress($email); // Sends to whatever registered email was typed in the form
+
+
+
+ // Gmail SMTP Configuration
+            $mail->isSMTP();
+            $mail->Host       = 'smtp.' . 'gmail.com'; // Type 'https://gmail.com' directly (NO https://)
+            $mail->SMTPAuth   = true;
+            $mail->Username   = 'premkumarnov2026@gmail.com';
+            $mail->Password   = 'jepfjhhmhhzriwfe';
+            $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+            $mail->Port       = 587;
+
+
+            // Allow SSL connection on Windows localhost
+            $mail->SMTPOptions = [
+                'ssl' => [
+                    'verify_peer'       => false,
+                    'verify_peer_name'  => false,
+                    'allow_self_signed' => true,
+                ],
+            ];
+
+
+
+            // Sender & Recipient
+            $mail->setFrom('premkumarnov2026@gmail.com', "Prem's Dental Care");
+            $mail->addAddress($email);
+
+            // Email Content
+            $mail->isHTML(true);
+            $mail->Subject = "Prem's Dental Care — Admin Account Recovery";
+            $mail->Body    = "
+                <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b;'>
+                    <h2 style='color: #0f766e;'>Admin Account Recovery</h2>
+                    <p>Hello,</p>
+                    <p>Your Admin Username is: <strong>" . htmlspecialchars($admin['username']) . "</strong></p>
+                    <p>Click the button below to reset your password (valid for 30 minutes):</p>
+                    <p><a href='{$resetLink}' style='display: inline-block; background: #0f766e; color: #ffffff; padding: 10px 18px; text-decoration: none; border-radius: 5px; font-weight: bold;'>Reset Password</a></p>
+                    <p style='font-size: 12px; color: #64748b;'>Or copy and paste this link into your browser:<br>{$resetLink}</p>
+                </div>
+            ";
+            $mail->AltBody = "Hello,\n\nYour Admin Username is: " . $admin['username'] . "\nReset your password here (valid for 30 minutes): " . $resetLink;
+
+            $mail->send();
+            $authMsg = "Recovery details and password reset link have been sent to <b>" . htmlspecialchars($email) . "</b>.";
+        } catch (Exception $e) {
+            $authError = "Could not send recovery email. Mailer Error: " . htmlspecialchars($mail->ErrorInfo);
         }
     } else {
         $authError = "No admin account found with that email address.";
     }
     $viewMode = 'forgot';
 }
+
 
 // 3. HANDLE PASSWORD RESET SUBMISSION
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset_password') {

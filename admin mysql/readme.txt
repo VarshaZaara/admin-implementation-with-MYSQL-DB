@@ -1,3 +1,5 @@
+  $mail->Password   = 'jepf jhhm hhzr iwfe'; // <-- Paste your real 16-char Gmail App Password here
+
 admin
 premkumar
 
