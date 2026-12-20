@@ -141,37 +141,12 @@
 }
 
 /* =========================================================
-   3. UNIVERSAL CARD ANIMATIONS (SCROLL-REVEAL, SHINE & LIFT)
+   3. UNIVERSAL CARD ANIMATIONS (SCROLL-REVEAL & LIFT)
    ========================================================= */
 .contact-form-card,
 .info-card {
   position: relative;
   overflow: hidden;
-}
-
-.contact-form-card::after,
-.info-card::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -120%;
-  width: 65%;
-  height: 100%;
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.55) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: skewX(-20deg);
-  transition: left 0.75s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.contact-form-card:hover::after,
-.info-card:hover::after {
-  left: 145%;
 }
 
 html.js-reveal .reveal-up {
@@ -444,41 +419,47 @@ html.js-reveal .reveal-left.is-visible {
   box-shadow: var(--shadow-soft);
   transition:
     transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-box-shadow 0.32s ease,
-border-color 0.32s ease;
+    box-shadow 0.32s ease,
+    border-color 0.32s ease;
 }
+
 .info-card:hover {
-transform: translateY(-5px);
-border-color: var(--purple-mid);
-border-left-color: var(--magenta-accent);
-box-shadow: var(--shadow-hover);
+  transform: translateY(-5px);
+  border-color: var(--purple-mid);
+  border-left-color: var(--magenta-accent);
+  box-shadow: var(--shadow-hover);
 }
+
 .info-card-icon {
-display: inline-flex;
-align-items: center;
-justify-content: center;
-width: 48px;
-height: 48px;
-border-radius: 14px;
-background: linear-gradient(135deg, #f3e4f9 0%, #ffe6ee 100%);
-font-size: 1.35rem;
-flex-shrink: 0;
-transition: transform 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f3e4f9 0%, #ffe6ee 100%);
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
 }
+
 .info-card:hover .info-card-icon {
-transform: scale(1.08) rotate(-5deg);
+  transform: scale(1.08) rotate(-5deg);
 }
+
 .info-card-body {
-width: 100%;
+  width: 100%;
 }
+
 .info-card-body h4 {
-font-size: 1.06rem;
-font-weight: 800;
-color: var(--purple-dark);
-margin: 0 0 4px;
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--purple-dark);
+  margin: 0 0 4px;
 }
+
 .info-card-body p {
-font-size: 0.94rem;
+  font-size: 0.94rem;
 color: var(--text-body);
 line-height: 1.58;
 margin: 0 0 4px;
@@ -689,7 +670,7 @@ box-shadow 0.28s ease;
 .contact-faq-section details:hover {
 transform: translateY(-3px);
 border-color: var(--purple-mid);
-box-shadow: 0 14px 30px rgba(173, 86, 196, 0.12);
+/* box-shadow: 0 14px 30px rgba(173, 86, 196, 0.12); */
 }
 .contact-faq-section details[open] {
 background: linear-gradient(145deg, #ffffff 0%, #fdf5fc 65%, #fff2f6 100%);

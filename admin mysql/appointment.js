@@ -105,7 +105,8 @@ document.addEventListener('DOMContentLoaded', () => {
           formMsg.textContent = '⏳ Saving appointment...';
         }
 
-        const response = await fetch('save_appointment.php', {
+        // const response = await fetch('save_appointment.php', {
+        const response = await fetch('/Server/save_appointment.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

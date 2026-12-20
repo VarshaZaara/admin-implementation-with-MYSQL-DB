@@ -1,7 +1,21 @@
-  $mail->Password   = 'jepf jhhm hhzr iwfe'; // <-- Paste your real 16-char Gmail App Password here
+$mail->Password   = 'jepf jhhm hhzr iwfe'; // <-- Paste your real 16-char Gmail App Password here
 
 admin
 premkumar
+
+http://localhost:8000/appointment.html
+http://localhost:8000/Server/admin.php
+http://localhost:8000/contact.html
+
+
+
+
+
+
+
+
+
+
 
 recoverymail change in database
 
@@ -43,7 +57,7 @@ CREATE TABLE IF NOT EXISTS appointments (
     status VARCHAR(30) DEFAULT 'Pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-Use code with caution.
+
 
 Step 3: Set Your MySQL Password in db.php
 

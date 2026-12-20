@@ -1,0 +1,629 @@
+/* =========================================================
+   PREM'S DENTAL CARE — ADMIN PANEL & AUTH STYLESHEET
+   ========================================================= */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* =========================================================
+   1. AUTH PAGES (LOGIN, FORGOT PASSWORD, RESET)
+   ========================================================= */
+body.auth-body {
+  font-family: Arial, sans-serif;
+  background: #f0fdfa;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 16px;
+}
+
+.login-box {
+  background: #ffffff;
+  padding: 30px;
+  border-radius: 10px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  width: 340px;
+  max-width: 100%;
+}
+
+.login-box h2 {
+  color: #AD56C4;
+  margin-top: 0;
+  text-align: center;
+}
+
+h1 {
+  color: #ffffff;
+  text-align: center;
+}
+
+h2 {
+  text-align: center;
+}
+
+h3 {
+  color: #AD1457;
+  margin-top: 0;
+  text-align: center;
+}
+
+.login-box input {
+  width: 100%;
+  padding: 10px;
+  margin: 10px 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.login-box button {
+  width: 100%;
+  padding: 10px;
+  background: #AD56C4;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.login-box button:hover {
+  background: #9333ea;
+}
+
+.err {
+  color: #dc2626;
+  font-size: 14px;
+  text-align: center;
+}
+
+.auth-links {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.auth-links a {
+  color: #AD56C4;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.auth-links a:hover {
+  text-decoration: underline;
+}
+
+.ok-msg {
+  background: #dcfce7;
+  color: #166534;
+  padding: 10px;
+  border-radius: 5px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+
+/* =========================================================
+   2. LOGGED-IN ADMIN DASHBOARD BASE STYLES
+   ========================================================= */
+body.dashboard-body {
+  font-family: Arial, sans-serif;
+  background: #f8fafc;
+  margin: 0;
+  padding: 20px;
+  color: #334155;
+}
+
+.topbar {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #AD56C4;
+  color: #ffffff;
+  padding: 15px 25px;
+  border-radius: 8px;
+}
+
+.topbar h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.topbar a {
+  position: absolute;
+  right: 25px;
+  color: #ffffff;
+  text-decoration: none;
+  background: #dc2626;
+  padding: 8px 14px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.topbar a:hover {
+  background: #b91c1c;
+}
+
+.card {
+  background: #ffffff;
+  padding: 20px;
+  border-radius: 8px;
+  margin-top: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  overflow-x: auto;
+}
+
+.card h3 {
+  margin-top: 0;
+  text-align: center;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  align-items: end;
+  background: #f1f5f9;
+  padding: 15px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 4px;
+  color: #334155;
+}
+
+input, select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+}
+
+button {
+  background: #AD56C4;
+  color: #ffffff;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:hover {
+  background: #9333ea;
+}
+
+.btn-cancel {
+  background: #64748b;
+  color: #ffffff;
+  padding: 9px 14px;
+  text-decoration: none;
+  border-radius: 5px;
+  font-size: 13px;
+  display: inline-block;
+  text-align: center;
+}
+
+.btn-cancel:hover {
+  background: #475569;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+th, td {
+  border: 1px solid #e2e8f0;
+  padding: 10px;
+  text-align: left;
+}
+
+th {
+  background: #f1f5f9;
+}
+
+.btn-edit {
+  background: #0284c7;
+  color: #ffffff;
+  padding: 5px 10px;
+  text-decoration: none;
+  border-radius: 4px;
+  font-size: 12px;
+  display: inline-block;
+}
+
+.btn-edit:hover {
+  background: #0369a1;
+}
+
+.btn-del {
+  background: #dc2626;
+  color: #ffffff;
+  padding: 5px 10px;
+  text-decoration: none;
+  border-radius: 4px;
+  font-size: 12px;
+  display: inline-block;
+}
+
+.btn-del:hover {
+  background: #b91c1c;
+}
+
+.msg {
+  background: #ccfbf1;
+  color: #0f766e;
+  padding: 10px 15px;
+  border-radius: 6px;
+  margin-top: 15px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.err-banner {
+  background: #fee2e2;
+  color: #b91c1c;
+  padding: 10px 15px;
+  border-radius: 6px;
+  margin-top: 15px;
+  font-weight: bold;
+  line-height: 1.5;
+}
+
+.badge {
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: bold;
+  display: inline-block;
+}
+
+.badge-Pending { background: #fef3c7; color: #b45309; }
+.badge-Confirmed { background: #dcfce7; color: #15803d; }
+.badge-Completed { background: #dbeafe; color: #1d4ed8; }
+.badge-Cancelled { background: #fee2e2; color: #b91c1c; }
+
+/* =========================================================
+   3. COMPLETE 6-BREAKPOINT RESPONSIVE SYSTEM (+ MICRO SUB-TIER)
+   • Micro (<= 380px)        : iPhone SE, small Android phones
+   • 1. xs (< 576px)         : Standard smartphones (portrait)
+   • 2. sm (576px–767.98px)  : Large phones (landscape), small tablets
+   • 3. md (768px–991.98px)  : iPad Mini, iPad Air, tablets (portrait)
+   • 4. lg (992px–1199.98px) : iPad Pro, Nest Hub (1024px), small laptops
+   • 5. xl (1200px–1399.98px): Standard 13"–15" laptops
+   • 6. xxl (>= 1400px)      : Desktop monitors, 2K/4K wide screens
+   ========================================================= */
+
+/* 6. xxl (>= 1400px) : Desktop monitors, 2K/4K wide screens */
+@media (min-width: 1400px) {
+  body.dashboard-body {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 28px 36px;
+  }
+  .topbar {
+    padding: 18px 30px;
+  }
+  .card {
+    padding: 26px 28px;
+  }
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .filter-grid {
+    grid-template-columns: 1.5fr repeat(4, 1fr) auto;
+    gap: 14px;
+  }
+  table {
+    font-size: 14.5px;
+  }
+  th, td {
+    padding: 12px 14px;
+  }
+}
+
+/* 5. xl (1200px – 1399.98px) : Standard 13"–15" laptops */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  body.dashboard-body {
+    padding: 22px 26px;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .filter-grid {
+    grid-template-columns: 1.4fr repeat(4, 1fr) auto;
+    gap: 10px;
+  }
+  table {
+    font-size: 13.5px;
+  }
+  th, td {
+    padding: 9px 10px;
+  }
+}
+
+/* 4. lg (992px – 1199.98px) : iPad Pro, Nest Hub (1024px), small laptops */
+@media (max-width: 1199.98px) {
+  body.dashboard-body {
+    padding: 18px 20px;
+  }
+  .topbar {
+    padding: 14px 20px;
+  }
+  .topbar h2 {
+    font-size: 1.25rem;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  table {
+    min-width: 960px;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 8px 9px;
+  }
+}
+
+/* 3. md (768px – 991.98px) : iPad Mini, iPad Air, tablets (portrait) */
+@media (max-width: 991.98px) {
+  body.dashboard-body {
+    padding: 16px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .card h3 {
+    font-size: 1.1rem;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  table {
+    min-width: 920px;
+    font-size: 13px;
+  }
+}
+
+/* 2. sm (576px – 767.98px) : Large phones (landscape), small tablets */
+@media (max-width: 767.98px) {
+  body.dashboard-body {
+    padding: 12px;
+  }
+  .topbar {
+    padding: 12px 16px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .topbar h2 {
+    width: 100%;
+    text-align: center;
+    font-size: 1.08rem;
+  }
+  .topbar a {
+    position: static;
+    display: inline-block;
+    width: auto;
+    min-width: 110px;
+    margin: 0 auto;
+    padding: 6px 18px;
+    font-size: 12.5px;
+    text-align: center;
+  }
+  .card {
+    padding: 15px;
+    margin-top: 14px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+    gap: 10px;
+  }
+  .filter-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+  }
+  .filter-actions button,
+  .filter-actions .btn-cancel {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 115px;
+    padding: 8px 18px;
+  }
+  table {
+    min-width: 880px;
+    font-size: 12.5px;
+  }
+  th, td {
+    padding: 7px 8px;
+  }
+}
+
+/* 1. xs (< 576px) : Standard smartphones (portrait) */
+@media (max-width: 575.98px) {
+  body.dashboard-body {
+    padding: 10px;
+  }
+  .login-box {
+    width: 92%;
+    max-width: 360px;
+    padding: 22px 18px;
+  }
+  .topbar {
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .topbar h2 {
+    width: 100%;
+    text-align: center;
+    font-size: 1.02rem;
+  }
+  .topbar a {
+    position: static;
+    display: inline-block;
+    width: auto;
+    min-width: 110px;
+    margin: 0 auto;
+    padding: 6px 18px;
+    font-size: 12.5px;
+    text-align: center;
+  }
+  .card {
+    padding: 14px 12px;
+    border-radius: 6px;
+  }
+  .grid,
+  .filter-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  #adminAppointmentForm button[type="submit"],
+  #adminAppointmentForm .btn-cancel {
+    display: block;
+    width: fit-content;
+    min-width: 140px;
+    margin: 10px auto 0;
+    padding: 7px 16px;
+    font-size: 12.5px;
+    text-align: center;
+}
+.filter-actions {
+display: flex;
+flex-direction: row;
+justify-content: center;
+gap: 10px;
+}
+.filter-actions button,
+.filter-actions .btn-cancel {
+flex: 0 1 auto;
+width: auto;
+min-width: 105px;
+padding: 7px 16px;
+font-size: 13px;
+}
+table {
+min-width: 840px;
+font-size: 12px;
+}
+.btn-edit, .btn-del {
+padding: 5px 8px;
+font-size: 11.5px;
+}
+}
+/* Micro (<= 380px) : iPhone SE, small Android phones */
+@media (max-width: 380px) {
+body.dashboard-body {
+padding: 8px;
+}
+.login-box {
+width: 95%;
+padding: 18px 14px;
+}
+.topbar {
+padding: 10px 12px;
+gap: 8px;
+}
+.topbar h2 {
+width: 100%;
+text-align: center;
+font-size: 0.95rem;
+}
+.topbar a {
+position: static;
+min-width: 96px;
+padding: 5px 14px;
+font-size: 12px;
+}
+.card {
+padding: 12px 10px;
+}
+.card h3 {
+font-size: 0.98rem;
+}
+input, select, button {
+font-size: 13px;
+padding: 8px;
+}
+#adminAppointmentForm button[type="submit"],
+#adminAppointmentForm .btn-cancel {
+display: block;
+width: fit-content;
+min-width: 125px;
+margin: 8px auto 0;
+padding: 6px 14px;
+font-size: 12px;
+text-align: center;
+}
+.filter-actions {
+display: flex;
+flex-direction: row;
+justify-content: center;
+gap: 8px;
+}
+.filter-actions button,
+.filter-actions .btn-cancel {
+flex: 0 1 auto;
+min-width: 92px;
+padding: 6px 14px;
+font-size: 12.5px;
+}
+table {
+min-width: 800px;
+font-size: 11.5px;
+}
+}
